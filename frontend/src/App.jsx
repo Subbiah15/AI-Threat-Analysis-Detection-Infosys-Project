@@ -3123,15 +3123,21 @@ function SecurityNotifications({ user, onOpenNotification }) {
 
   const pollNotifications = useCallback(async () => {
     try {
+      let isInitialBootstrap = false;
       if (!cursorRef.current) {
         const savedCursor = window.localStorage.getItem(storageKey);
-        cursorRef.current = savedCursor || new Date().toISOString();
-        if (!savedCursor) window.localStorage.setItem(storageKey, cursorRef.current);
+        if (savedCursor) {
+          cursorRef.current = savedCursor;
+        } else {
+          isInitialBootstrap = true;
+        }
       }
 
       const requestStartedAt = new Date().toISOString();
       const result = await request(
-        `/monitoring/notifications?since=${encodeURIComponent(cursorRef.current)}`,
+        isInitialBootstrap
+          ? "/monitoring/notifications"
+          : `/monitoring/notifications?since=${encodeURIComponent(cursorRef.current)}`,
       );
       if (result.notifications.length) {
         mergeNotifications(result.notifications, true);
