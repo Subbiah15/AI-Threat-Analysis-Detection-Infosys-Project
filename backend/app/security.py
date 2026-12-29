@@ -18,6 +18,9 @@ if _cookie_secure_env is None:
     COOKIE_SECURE = os.environ.get("VERCEL") == "1"  # true behind HTTPS on Vercel
 else:
     COOKIE_SECURE = _cookie_secure_env.lower() == "true"
+COOKIE_SAMESITE = (
+    "none" if (COOKIE_SECURE and os.environ.get("CORS_ORIGINS", "").strip()) else "lax"
+)
 
 
 def hash_password(password: str) -> str:

@@ -13,6 +13,7 @@ from .models import Role, User
 from .permissions import ANALYST, LEAD
 from .security import (
     COOKIE_NAME,
+    COOKIE_SAMESITE,
     COOKIE_SECURE,
     TOKEN_MINUTES,
     create_token,
@@ -53,7 +54,7 @@ def _set_session_cookie(response: Response, user: User) -> None:
         COOKIE_NAME,
         create_token(user.id),
         httponly=True,
-        samesite="lax",
+        samesite=COOKIE_SAMESITE,
         secure=COOKIE_SECURE,
         max_age=TOKEN_MINUTES * 60,
     )
@@ -142,5 +143,5 @@ def api_logout(
     db: Session = Depends(get_db),
 ):
     log_event(db, user.id, "logout", "success", "user", user.id)
-    response.delete_cookie(COOKIE_NAME)
+    response.delete_cookie(COOKIE_NAME, samesite=COOKIE_SAMESITE, secure=COOKIE_SECURE)
     return {"ok": True}

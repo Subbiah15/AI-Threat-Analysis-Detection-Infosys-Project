@@ -10,8 +10,8 @@ from .audit import log_event
 from .dashboard import templates
 from .database import get_db
 from .models import User, utcnow
-from .security import (COOKIE_NAME, COOKIE_SECURE, TOKEN_MINUTES, create_token,
-                       get_current_user, verify_password)
+from .security import (COOKIE_NAME, COOKIE_SAMESITE, COOKIE_SECURE, TOKEN_MINUTES,
+                       create_token, get_current_user, verify_password)
 
 router = APIRouter()
 
@@ -47,7 +47,7 @@ def login(request: Request, password: str = Form(...), username: str = Form(""),
             request, "login.html", {"error": "Invalid credentials."}, status_code=401)
 
     resp = RedirectResponse("/dashboard", status_code=303)
-    resp.set_cookie(COOKIE_NAME, create_token(user.id), httponly=True, samesite="lax",
+    resp.set_cookie(COOKIE_NAME, create_token(user.id), httponly=True, samesite=COOKIE_SAMESITE,
                     secure=COOKIE_SECURE, max_age=TOKEN_MINUTES * 60)
     return resp
 
@@ -56,5 +56,5 @@ def login(request: Request, password: str = Form(...), username: str = Form(""),
 def logout(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     log_event(db, user.id, "logout", "success", "user", user.id)
     resp = RedirectResponse("/login", status_code=303)
-    resp.delete_cookie(COOKIE_NAME)
+    resp.delete_cookie(COOKIE_NAME, samesite=COOKIE_SAMESITE, secure=COOKIE_SECURE)
     return resp

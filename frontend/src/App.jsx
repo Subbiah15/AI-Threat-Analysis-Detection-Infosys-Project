@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "/api";
+const BACKEND_ORIGIN = API === "/api" ? "" : API.replace(/\/api\/?$/, "");
 const CHART_COLORS = ["#35c7a2", "#8d78f6", "#f0ac55", "#46a6ff", "#ef6c89", "#8b9bb4"];
 const FLOW_NUMERIC_INPUTS = [
   { key: "dst_port", label: "Destination port", step: "1" },
@@ -2928,13 +2929,19 @@ function Dashboard({ data, onLogout }) {
               || (item.href === "/monitoring/prediction" && currentPage === "prediction")
               || (item.href === "/monitoring/ai-detection" && currentPage === "ai-detection")
               || (item.href === "/monitoring/alerts" && currentPage === "alerts");
+            const isSpaRoute = item.href === "/dashboard"
+              || item.href === "/monitoring/analytics-dashboard"
+              || item.href === "/monitoring/analysis"
+              || item.href === "/monitoring/traffic"
+              || item.href === "/monitoring/prediction"
+              || item.href === "/monitoring/ai-detection"
+              || item.href === "/monitoring/alerts";
+            const resolvedHref = isSpaRoute ? item.href : `${BACKEND_ORIGIN}${item.href}`;
             return (
-              <a className={isActive ? "nav-link active" : "nav-link"} href={item.href}
+              <a className={isActive ? "nav-link active" : "nav-link"} href={resolvedHref}
                 key={item.href} onClick={e => handleNavClick(e, item.href)}>
                 <Icon size={18} /><span>{item.label}</span>
-                {item.href !== "/dashboard" && item.href !== "/monitoring/analytics-dashboard" && item.href !== "/monitoring/analysis" && item.href !== "/monitoring/traffic"
-                  && item.href !== "/monitoring/prediction" && item.href !== "/monitoring/ai-detection" && item.href !== "/monitoring/alerts"
-                  && <ArrowUpRight size={15} className="nav-arrow" />}
+                {!isSpaRoute && <ArrowUpRight size={15} className="nav-arrow" />}
               </a>
             );
           })}
@@ -3098,7 +3105,7 @@ function Dashboard({ data, onLogout }) {
 
             {events && <section className="panel">
               <div className="panel-heading"><div><p className="eyebrow">SECURITY TRAIL</p><h2>Recent activity</h2></div>
-                <a className="text-link" href="/admin/audit-logs">View audit logs <ArrowUpRight size={15} /></a></div>
+                <a className="text-link" href={`${BACKEND_ORIGIN}/admin/audit-logs`}>View audit logs <ArrowUpRight size={15} /></a></div>
               <div className="table-wrap"><table>
                 <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Result</th></tr></thead>
                 <tbody>{events.map((ev, i) => <tr key={`${ev.time}-${i}`}>
