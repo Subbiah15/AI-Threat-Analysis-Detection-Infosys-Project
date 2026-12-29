@@ -2284,9 +2284,18 @@ function AnalysisPage({ user, isLead, canReport, initialSection }) {
 /* ─────────────── Dashboard (original) ─────────────── */
 function pageFromLocation() {
   const page = new URLSearchParams(window.location.search).get("page");
-  return page === "analysis" || page === "traffic" || page === "prediction" || page === "alerts"
-    || page === "analytics" || page === "ai-detection"
-    ? page : "dashboard";
+  if (page === "analysis" || page === "traffic" || page === "prediction" || page === "alerts"
+    || page === "analytics" || page === "ai-detection") {
+    return page;
+  }
+  const path = window.location.pathname.replace(/\/+$/, "");
+  if (path === "/monitoring/analysis") return "analysis";
+  if (path === "/monitoring/analytics-dashboard") return "analytics";
+  if (path === "/monitoring/traffic") return "traffic";
+  if (path === "/monitoring/prediction") return "prediction";
+  if (path === "/monitoring/ai-detection") return "ai-detection";
+  if (path === "/monitoring/alerts") return "alerts";
+  return "dashboard";
 }
 
 function analysisSectionFromLocation() {
