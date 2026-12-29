@@ -2281,11 +2281,433 @@ function AnalysisPage({ user, isLead, canReport, initialSection }) {
   );
 }
 
+function UserManagementPage() {
+  const [users, setUsers] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [createForm, setCreateForm] = useState({ name: "", email: "", password: "", role_id: "" });
+  const [edits, setEdits] = useState({});
+
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await request("/admin/users");
+      setUsers(res.users || []);
+      setRoles(res.roles || []);
+      setCreateForm(prev => ({
+        ...prev,
+        role_id: prev.role_id || String(res.roles?.[0]?.id || ""),
+      }));
+      const nextEdits = {};
+      (res.users || []).forEach(u => { nextEdits[u.id] = { name: u.name, email: u.email }; });
+      setEdits(nextEdits);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadUsers(); }, [loadUsers]);
+
+  async function handleCreate(e) {
+    e.preventDefault();
+    setError("");
+    setMessage("");
+    try {
+      await request("/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          name: createForm.name,
+          email: createForm.email,
+          password: createForm.password,
+          role_id: Number(createForm.role_id),
+        }),
+      });
+      setCreateForm({ name: "", email: "", password: "", role_id: String(roles[0]?.id || "") });
+      setMessage("User created.");
+      await loadUsers();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleUpdate(userId) {
+    setError("");
+    setMessage("");
+    const draft = edits[userId];
+    if (!draft) return;
+    try {
+      await request(`/admin/users/${userId}`, {
+        method: "PUT",
+        body: JSON.stringify(draft),
+      });
+      setMessage("User updated.");
+      await loadUsers();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleStatus(userId, nextStatus) {
+    setError("");
+    setMessage("");
+    try {
+      await request(`/admin/users/${userId}/status`, {
+        method: "PUT",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setMessage(`User marked ${nextStatus}.`);
+      await loadUsers();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <div className="page-content">
+      <section className="welcome-row">
+        <div>
+          <p className="eyebrow">ADMINISTRATION</p>
+          <h1>User Management</h1>
+          <p className="sub">Create accounts, update profile details, and control active access.</p>
+        </div>
+      </section>
+      {error && <div className="error-banner">{error}</div>}
+      {message && <div className="panel" style={{ padding: "12px 16px", color: "#35c7a2" }}>{message}</div>}
+
+      <section className="panel">
+        <div className="panel-heading"><div><p className="eyebrow">CREATE ACCOUNT</p><h2>New user</h2></div></div>
+        <form onSubmit={handleCreate} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end" }}>
+          <label>Name<input className="field-input" value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value })} required /></label>
+          <label>Email<input className="field-input" type="email" value={createForm.email} onChange={e => setCreateForm({ ...createForm, email: e.target.value })} required /></label>
+          <label>Password<input className="field-input" type="password" minLength={8} value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} required /></label>
+          <label>Role
+            <select className="field-input" value={createForm.role_id} onChange={e => setCreateForm({ ...createForm, role_id: e.target.value })}>
+              {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="primary-btn">Create user</button>
+        </form>
+      </section>
+
+      <section className="panel">
+        <div className="panel-heading"><div><p className="eyebrow">ACCOUNTS</p><h2>Registered users ({users.length})</h2></div></div>
+        {loading ? <p className="empty-state">Loading users…</p> : (
+          <div className="table-wrap"><table>
+            <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>{users.map(u => {
+              const draft = edits[u.id] || { name: u.name, email: u.email };
+              return (
+                <tr key={u.id}>
+                  <td><input className="field-input" value={draft.name} onChange={e => setEdits({ ...edits, [u.id]: { ...draft, name: e.target.value } })} /></td>
+                  <td><input className="field-input" value={draft.email} onChange={e => setEdits({ ...edits, [u.id]: { ...draft, email: e.target.value } })} /></td>
+                  <td>{u.roles.map(r => r.label).join(", ") || "None"}</td>
+                  <td><span className={`pill ${u.status === "active" ? "success" : "failure"}`}>{u.status}</span></td>
+                  <td style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <button type="button" className="ghost-btn" onClick={() => handleUpdate(u.id)}>Save</button>
+                    <button type="button" className="ghost-btn" onClick={() => handleStatus(u.id, u.status === "active" ? "inactive" : "active")}>
+                      {u.status === "active" ? "Deactivate" : "Activate"}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function RolesPermissionsPage() {
+  const [roles, setRoles] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [userId, setUserId] = useState("");
+  const [roleId, setRoleId] = useState("");
+  const [operation, setOperation] = useState("assign");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadRoles = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await request("/admin/roles");
+      setRoles(res.roles || []);
+      setUsers(res.users || []);
+      setUserId(prev => prev || String(res.users?.[0]?.id || ""));
+      setRoleId(prev => prev || String(res.roles?.[0]?.id || ""));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadRoles(); }, [loadRoles]);
+
+  async function handleAssign(e) {
+    e.preventDefault();
+    setError("");
+    setMessage("");
+    try {
+      await request("/admin/roles/assign", {
+        method: "POST",
+        body: JSON.stringify({ user_id: Number(userId), role_id: Number(roleId), operation }),
+      });
+      setMessage(`Role ${operation === "assign" ? "assigned" : "removed"}.`);
+      await loadRoles();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <div className="page-content">
+      <section className="welcome-row">
+        <div>
+          <p className="eyebrow">ACCESS CONTROL</p>
+          <h1>Roles &amp; Permissions</h1>
+          <p className="sub">Review role capabilities and assign or revoke user roles.</p>
+        </div>
+      </section>
+      {error && <div className="error-banner">{error}</div>}
+      {message && <div className="panel" style={{ padding: "12px 16px", color: "#35c7a2" }}>{message}</div>}
+
+      <section className="panel">
+        <div className="panel-heading"><div><p className="eyebrow">ASSIGNMENT</p><h2>Update user role</h2></div></div>
+        <form onSubmit={handleAssign} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end" }}>
+          <label>User
+            <select className="field-input" value={userId} onChange={e => setUserId(e.target.value)}>
+              {users.map(u => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+            </select>
+          </label>
+          <label>Role
+            <select className="field-input" value={roleId} onChange={e => setRoleId(e.target.value)}>
+              {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+          </label>
+          <label>Action
+            <select className="field-input" value={operation} onChange={e => setOperation(e.target.value)}>
+              <option value="assign">Assign role</option>
+              <option value="remove">Remove role</option>
+            </select>
+          </label>
+          <button type="submit" className="primary-btn">Apply</button>
+        </form>
+      </section>
+
+      <section className="grid two-col">
+        {loading ? <p className="empty-state">Loading roles…</p> : roles.map(r => (
+          <article className="panel" key={r.id}>
+            <div className="panel-heading"><div><p className="eyebrow">{r.role_name}</p><h2>{r.label}</h2></div></div>
+            <p className="sub" style={{ marginBottom: "12px" }}>{r.description}</p>
+            <ul className="action-list">{r.actions.map(a => <li key={a}>{a}</li>)}</ul>
+          </article>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function TeamManagementPage() {
+  const [teams, setTeams] = useState([]);
+  const [candidates, setCandidates] = useState([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [teamForm, setTeamForm] = useState({ name: "", description: "" });
+  const [selectedCandidate, setSelectedCandidate] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadTeams = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await request("/teams");
+      setTeams(res.teams || []);
+      setCandidates(res.candidates || []);
+      setIsAdmin(Boolean(res.is_admin));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadTeams(); }, [loadTeams]);
+
+  async function handleCreateTeam(e) {
+    e.preventDefault();
+    setError("");
+    setMessage("");
+    try {
+      await request("/teams", { method: "POST", body: JSON.stringify(teamForm) });
+      setTeamForm({ name: "", description: "" });
+      setMessage("Team created.");
+      await loadTeams();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleAddMember(teamId) {
+    const userId = Number(selectedCandidate[teamId] || candidates[0]?.id);
+    if (!userId) return;
+    setError("");
+    setMessage("");
+    try {
+      await request(`/teams/${teamId}/members`, { method: "POST", body: JSON.stringify({ user_id: userId }) });
+      setMessage("Member added.");
+      await loadTeams();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleRemoveMember(teamId, userId) {
+    setError("");
+    setMessage("");
+    try {
+      await request(`/teams/${teamId}/members/${userId}`, { method: "DELETE" });
+      setMessage("Member removed.");
+      await loadTeams();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <div className="page-content">
+      <section className="welcome-row">
+        <div>
+          <p className="eyebrow">TEAMS</p>
+          <h1>Team Management</h1>
+          <p className="sub">Organize analysts and supervisors into monitoring teams.</p>
+        </div>
+      </section>
+      {error && <div className="error-banner">{error}</div>}
+      {message && <div className="panel" style={{ padding: "12px 16px", color: "#35c7a2" }}>{message}</div>}
+
+      {isAdmin && (
+        <section className="panel">
+          <div className="panel-heading"><div><p className="eyebrow">NEW TEAM</p><h2>Create team</h2></div></div>
+          <form onSubmit={handleCreateTeam} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
+            <label>Team name<input className="field-input" value={teamForm.name} onChange={e => setTeamForm({ ...teamForm, name: e.target.value })} required /></label>
+            <label>Description<input className="field-input" value={teamForm.description} onChange={e => setTeamForm({ ...teamForm, description: e.target.value })} /></label>
+            <button type="submit" className="primary-btn">Create team</button>
+          </form>
+        </section>
+      )}
+
+      {loading ? <p className="empty-state">Loading teams…</p> : teams.map(t => (
+        <section className="panel" key={t.id}>
+          <div className="panel-heading">
+            <div><p className="eyebrow">TEAM</p><h2>{t.team_name}</h2>{t.description && <p className="sub">{t.description}</p>}</div>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <select className="field-input" value={selectedCandidate[t.id] || String(candidates[0]?.id || "")}
+                onChange={e => setSelectedCandidate({ ...selectedCandidate, [t.id]: e.target.value })}>
+                {candidates.map(c => <option key={c.id} value={c.id}>{c.name} ({c.email})</option>)}
+              </select>
+              <button type="button" className="ghost-btn" onClick={() => handleAddMember(t.id)}>Add member</button>
+            </div>
+          </div>
+          {t.members.length ? (
+            <div className="table-wrap"><table>
+              <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>{t.members.map(m => (
+                <tr key={m.id}>
+                  <td>{m.name}</td><td>{m.email}</td>
+                  <td><span className={`pill ${m.status === "active" ? "success" : "failure"}`}>{m.status}</span></td>
+                  <td><button type="button" className="ghost-btn" onClick={() => handleRemoveMember(t.id, m.id)}>Remove</button></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          ) : <p className="empty-state">No members in this team yet.</p>}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function AuditLogsPage() {
+  const [events, setEvents] = useState([]);
+  const [actions, setActions] = useState([]);
+  const [actionFilter, setActionFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadLogs = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const params = new URLSearchParams();
+      if (actionFilter) params.set("action", actionFilter);
+      if (statusFilter) params.set("status", statusFilter);
+      const q = params.toString();
+      const res = await request(`/admin/audit-logs${q ? `?${q}` : ""}`);
+      setEvents(res.events || []);
+      setActions(res.actions || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [actionFilter, statusFilter]);
+
+  useEffect(() => { loadLogs(); }, [loadLogs]);
+
+  return (
+    <div className="page-content">
+      <section className="welcome-row">
+        <div>
+          <p className="eyebrow">SECURITY TRAIL</p>
+          <h1>Audit Logs</h1>
+          <p className="sub">Recent authentication, user, role, and team events.</p>
+        </div>
+        <div className="filter-bar">
+          <select className="field-input" value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
+            <option value="">All actions</option>
+            {actions.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <select className="field-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="success">Success</option>
+            <option value="failure">Failure</option>
+          </select>
+          <button type="button" className="ghost-btn" onClick={loadLogs}><RefreshCw size={15} /> Refresh</button>
+        </div>
+      </section>
+      {error && <div className="error-banner">{error}</div>}
+      <section className="panel">
+        {loading ? <p className="empty-state">Loading audit logs…</p> : (
+          <div className="table-wrap"><table>
+            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th><th>Status</th></tr></thead>
+            <tbody>{events.map((ev, i) => (
+              <tr key={`${ev.time}-${i}`}>
+                <td>{ev.time}</td><td>{ev.actor}</td><td>{ev.action}</td><td>{ev.target}</td><td>{ev.details || "—"}</td>
+                <td><span className={`pill ${ev.status === "success" ? "success" : "failure"}`}>{ev.status}</span></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 /* ─────────────── Dashboard (original) ─────────────── */
 function pageFromLocation() {
   const page = new URLSearchParams(window.location.search).get("page");
   if (page === "analysis" || page === "traffic" || page === "prediction" || page === "alerts"
-    || page === "analytics" || page === "ai-detection") {
+    || page === "analytics" || page === "ai-detection" || page === "users" || page === "roles"
+    || page === "teams" || page === "audit-logs" || page === "activity") {
     return page;
   }
   const path = window.location.pathname.replace(/\/+$/, "");
@@ -2295,6 +2717,11 @@ function pageFromLocation() {
   if (path === "/monitoring/prediction") return "prediction";
   if (path === "/monitoring/ai-detection") return "ai-detection";
   if (path === "/monitoring/alerts") return "alerts";
+  if (path === "/monitoring/activity") return "activity";
+  if (path === "/admin/users") return "users";
+  if (path === "/admin/roles") return "roles";
+  if (path === "/teams") return "teams";
+  if (path === "/admin/audit-logs") return "audit-logs";
   return "dashboard";
 }
 
@@ -2909,6 +3336,11 @@ function Dashboard({ data, onLogout }) {
     if (href === "/monitoring/prediction") { e.preventDefault(); navigateToPage("prediction"); return; }
     if (href === "/monitoring/ai-detection") { e.preventDefault(); navigateToPage("ai-detection"); return; }
     if (href === "/monitoring/alerts") { e.preventDefault(); navigateToPage("alerts"); return; }
+    if (href === "/monitoring/activity") { e.preventDefault(); navigateToPage("activity"); return; }
+    if (href === "/admin/users") { e.preventDefault(); navigateToPage("users"); return; }
+    if (href === "/admin/roles") { e.preventDefault(); navigateToPage("roles"); return; }
+    if (href === "/teams") { e.preventDefault(); navigateToPage("teams"); return; }
+    if (href === "/admin/audit-logs") { e.preventDefault(); navigateToPage("audit-logs"); return; }
     if (href === "/dashboard") { e.preventDefault(); navigateToPage("dashboard"); return; }
   }
 
@@ -2937,20 +3369,16 @@ function Dashboard({ data, onLogout }) {
               || (item.href === "/monitoring/traffic" && currentPage === "traffic")
               || (item.href === "/monitoring/prediction" && currentPage === "prediction")
               || (item.href === "/monitoring/ai-detection" && currentPage === "ai-detection")
-              || (item.href === "/monitoring/alerts" && currentPage === "alerts");
-            const isSpaRoute = item.href === "/dashboard"
-              || item.href === "/monitoring/analytics-dashboard"
-              || item.href === "/monitoring/analysis"
-              || item.href === "/monitoring/traffic"
-              || item.href === "/monitoring/prediction"
-              || item.href === "/monitoring/ai-detection"
-              || item.href === "/monitoring/alerts";
-            const resolvedHref = isSpaRoute ? item.href : `${BACKEND_ORIGIN}${item.href}`;
+              || (item.href === "/monitoring/alerts" && currentPage === "alerts")
+              || (item.href === "/monitoring/activity" && currentPage === "activity")
+              || (item.href === "/admin/users" && currentPage === "users")
+              || (item.href === "/admin/roles" && currentPage === "roles")
+              || (item.href === "/teams" && currentPage === "teams")
+              || (item.href === "/admin/audit-logs" && currentPage === "audit-logs");
             return (
-              <a className={isActive ? "nav-link active" : "nav-link"} href={resolvedHref}
+              <a className={isActive ? "nav-link active" : "nav-link"} href={item.href}
                 key={item.href} onClick={e => handleNavClick(e, item.href)}>
                 <Icon size={18} /><span>{item.label}</span>
-                {!isSpaRoute && <ArrowUpRight size={15} className="nav-arrow" />}
               </a>
             );
           })}
@@ -2972,6 +3400,11 @@ function Dashboard({ data, onLogout }) {
             {currentPage === "prediction" && "Intrusion Prediction"}
             {currentPage === "ai-detection" && "AI Detection Module"}
             {currentPage === "alerts" && "Incident Management"}
+            {currentPage === "activity" && "Network Activity"}
+            {currentPage === "users" && "User Management"}
+            {currentPage === "roles" && "Roles & Permissions"}
+            {currentPage === "teams" && "Team Management"}
+            {currentPage === "audit-logs" && "Audit Logs"}
           </div>
           <div className="account">
             <div className="avatar">{user.name.trim().charAt(0).toUpperCase()}</div>
@@ -3114,7 +3547,7 @@ function Dashboard({ data, onLogout }) {
 
             {events && <section className="panel">
               <div className="panel-heading"><div><p className="eyebrow">SECURITY TRAIL</p><h2>Recent activity</h2></div>
-                <a className="text-link" href={`${BACKEND_ORIGIN}/admin/audit-logs`}>View audit logs <ArrowUpRight size={15} /></a></div>
+                <a className="text-link" href="/admin/audit-logs" onClick={e => { e.preventDefault(); navigateToPage("audit-logs"); }}>View audit logs <ArrowUpRight size={15} /></a></div>
               <div className="table-wrap"><table>
                 <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Result</th></tr></thead>
                 <tbody>{events.map((ev, i) => <tr key={`${ev.time}-${i}`}>
@@ -3138,6 +3571,11 @@ function Dashboard({ data, onLogout }) {
         {currentPage === "ai-detection" && <AIDetectionModule initialSection={aiDetectionSection}
           onSectionChange={section => navigateToPage("ai-detection", section)} />}
         {currentPage === "alerts" && <AlertManagementPage initialSection={incidentSection} />}
+        {currentPage === "activity" && <TrafficMonitor />}
+        {currentPage === "users" && <UserManagementPage />}
+        {currentPage === "roles" && <RolesPermissionsPage />}
+        {currentPage === "teams" && <TeamManagementPage />}
+        {currentPage === "audit-logs" && <AuditLogsPage />}
       </main>
     </div>
   );
