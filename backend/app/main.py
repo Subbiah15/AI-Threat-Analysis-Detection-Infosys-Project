@@ -40,16 +40,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Network Anomaly Platform - Dashboard", lifespan=lifespan)
 
-_cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
-if _cors_origins:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=_cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth_stub.router)
 app.include_router(api_auth.router)
@@ -64,6 +54,19 @@ async def _init_db_middleware(request: Request, call_next):
     if not _DB_INITIALIZED and request.url.path != "/api/health":
         ensure_db_ready()
     return await call_next(request)
+
+
+_cors_origins = [
+    o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()
+]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 @app.get("/api/health", tags=["health"])
