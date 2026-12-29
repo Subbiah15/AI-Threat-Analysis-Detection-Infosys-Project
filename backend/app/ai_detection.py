@@ -40,8 +40,13 @@ router = APIRouter()
 LOGGER = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATASET_DIR = PROJECT_ROOT / "UNSW-NB15"
+SAMPLE_DATASET_DIR = Path(__file__).resolve().parents[1] / "sample_data"
 TRAINING_PATH = DATASET_DIR / "UNSW_NB15_training-set.csv"
 TESTING_PATH = DATASET_DIR / "UNSW_NB15_testing-set.csv"
+if not TRAINING_PATH.is_file() and (SAMPLE_DATASET_DIR / "unsw_training_sample.csv").is_file():
+    TRAINING_PATH = SAMPLE_DATASET_DIR / "unsw_training_sample.csv"
+if not TESTING_PATH.is_file() and (SAMPLE_DATASET_DIR / "unsw_testing_sample.csv").is_file():
+    TESTING_PATH = SAMPLE_DATASET_DIR / "unsw_testing_sample.csv"
 SAMPLE_EVALUATION_LIMIT = 20_000
 KNN_TRAIN_LIMIT = 5_000
 KMEANS_TRAIN_LIMIT = 20_000

@@ -30,7 +30,7 @@ import {
   Zap,
 } from "lucide-react";
 
-const API = "/api";
+const API = import.meta.env.VITE_API_URL || "/api";
 const CHART_COLORS = ["#35c7a2", "#8d78f6", "#f0ac55", "#46a6ff", "#ef6c89", "#8b9bb4"];
 const FLOW_NUMERIC_INPUTS = [
   { key: "dst_port", label: "Destination port", step: "1" },
@@ -45,7 +45,7 @@ const FLOW_NUMERIC_INPUTS = [
 
 async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, {
-    credentials: "same-origin",
+    credentials: import.meta.env.VITE_API_URL ? "include" : "same-origin",
     headers: { "Content-Type": "application/json", ...options.headers },
     ...options,
   });

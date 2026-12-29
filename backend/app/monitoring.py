@@ -27,9 +27,12 @@ from .security import get_current_user
 
 router = APIRouter()
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+SAMPLE_DATASET_PATH = Path(__file__).resolve().parents[1] / "sample_data" / "cic_sample.csv"
 DEFAULT_DATASET_PATH = PROJECT_ROOT / "cic.csv"
 if not DEFAULT_DATASET_PATH.is_file() and (PROJECT_ROOT.parent / "cic.csv").is_file():
     DEFAULT_DATASET_PATH = PROJECT_ROOT.parent / "cic.csv"
+if not DEFAULT_DATASET_PATH.is_file() and SAMPLE_DATASET_PATH.is_file():
+    DEFAULT_DATASET_PATH = SAMPLE_DATASET_PATH
 DATASET_PATH = Path(os.environ.get("CIC_DATASET_PATH", str(DEFAULT_DATASET_PATH)))
 SAMPLE_LIMIT = 50_000
 DISPLAY_LIMIT = 200

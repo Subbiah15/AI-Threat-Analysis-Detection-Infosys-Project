@@ -767,3 +767,48 @@ def test_ai_detection_training_and_behavior_endpoints(tmp_path, monkeypatch):
             }
     finally:
         _clear_ai_detection_caches()
+
+
+def test_health_and_sample_data_fallback(monkeypatch):
+    from pathlib import Path
+    from app import monitoring
+
+    sample_dir = Path(__file__).resolve().parent / "sample_data"
+    assert (sample_dir / "cic_sample.csv").is_file()
+    assert (sample_dir / "unsw_training_sample.csv").is_file()
+    assert (sample_dir / "unsw_testing_sample.csv").is_file()
+
+    monkeypatch.setattr(monitoring, "DATASET_PATH", sample_dir / "cic_sample.csv")
+    monitoring._sgd_model_bundle_cached.cache_clear()
+    monitoring._read_full_dataset_summary_cached.cache_clear()
+    monitoring._read_dataset_sample.cache_clear()
+    monitoring._read_dataset_sample_summary.cache_clear()
+    monkeypatch.setattr(ai_detection, "TRAINING_PATH", sample_dir / "unsw_training_sample.csv")
+    monkeypatch.setattr(ai_detection, "TESTING_PATH", sample_dir / "unsw_testing_sample.csv")
+    _clear_ai_detection_caches()
+
+    try:
+        with TestClient(app) as c:
+            health = c.get("/api/health")
+            assert health.status_code == 200
+            assert health.json() == {"status": "ok", "database": "connected"}
+
+            assert login(c, "admin@demo.local", "Admin@123").status_code == 303
+            summary = c.get("/api/monitoring/summary?sampled=true")
+            assert summary.status_code == 200
+            assert summary.json()["total_flows"] == 300
+
+            overview = c.get("/api/ai-detection/overview")
+            assert overview.status_code == 200
+            assert overview.json()["training_rows"] == 600
+            assert overview.json()["testing_rows"] == 300
+
+            trained = c.post("/api/ai-detection/train", json={"target": "binary", "force": True})
+            assert trained.status_code == 200
+            assert len(trained.json()["models"]) == 5
+    finally:
+        monitoring._sgd_model_bundle_cached.cache_clear()
+        monitoring._read_full_dataset_summary_cached.cache_clear()
+        monitoring._read_dataset_sample.cache_clear()
+        monitoring._read_dataset_sample_summary.cache_clear()
+        _clear_ai_detection_caches()

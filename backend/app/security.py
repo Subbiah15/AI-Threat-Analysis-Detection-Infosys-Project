@@ -13,7 +13,11 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")  # set a real on
 ALGORITHM = "HS256"
 TOKEN_MINUTES = 30
 COOKIE_NAME = "access_token"
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"  # true behind HTTPS
+_cookie_secure_env = os.environ.get("COOKIE_SECURE")
+if _cookie_secure_env is None:
+    COOKIE_SECURE = os.environ.get("VERCEL") == "1"  # true behind HTTPS on Vercel
+else:
+    COOKIE_SECURE = _cookie_secure_env.lower() == "true"
 
 
 def hash_password(password: str) -> str:

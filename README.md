@@ -5,8 +5,11 @@ FastAPI backend and React/Vite frontend for role-based network monitoring, user/
 ## Project layout
 
 ```text
+api/
+  index.py             Vercel Python serverless entrypoint
 backend/
   app/                 FastAPI routes, database models, auth, templates, and static assets
+  sample_data/         Lightweight CIC-IDS & UNSW-NB15 fallback samples for serverless deploys
   .env.example         PostgreSQL and application settings template
   requirements.txt
   run.py
@@ -15,6 +18,8 @@ frontend/
   src/                 React dashboard and sign-in page
   package.json
   vite.config.js       Proxies API and legacy management pages to FastAPI
+requirements.txt       Root runtime dependencies for Vercel Python functions
+vercel.json            Vercel build and rewrite configuration
 ```
 
 ## Requirements
@@ -96,3 +101,13 @@ The **Incident Management** section is restricted to Team Leads and Administrato
 cd backend
 pytest -q
 ```
+
+## Deploy to Vercel
+
+The repository includes `vercel.json`, `api/index.py`, and root `requirements.txt` for full-stack Vercel deployment (React/Vite static frontend + FastAPI Python serverless backend). Large dataset files (`cic.csv` and `UNSW-NB15/`) are excluded via `.vercelignore`; when they are not present, the backend automatically falls back to `backend/sample_data/` so every dashboard, prediction, and AI detection feature works out of the box.
+
+Set these environment variables in your Vercel project settings before deploying:
+
+- `DATABASE_URL`: PostgreSQL connection string (e.g. from Neon, Supabase, or Vercel Postgres)
+- `SECRET_KEY`: Random secret string of at least 32 characters
+- `COOKIE_SECURE`: `true` (automatically enabled when `VERCEL=1` if unset)
