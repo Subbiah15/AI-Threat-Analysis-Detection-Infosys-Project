@@ -2376,21 +2376,21 @@ function UserManagementPage() {
           <p className="sub">Create accounts, update profile details, and control active access.</p>
         </div>
       </section>
-      {error && <div className="error-banner">{error}</div>}
-      {message && <div className="panel" style={{ padding: "12px 16px", color: "#35c7a2" }}>{message}</div>}
+      {error && <div className="section-error" style={{ marginBottom: "14px" }}>{error}</div>}
+      {message && <div className="panel" style={{ padding: "12px 18px", color: "#35c7a2" }}>{message}</div>}
 
       <section className="panel">
         <div className="panel-heading"><div><p className="eyebrow">CREATE ACCOUNT</p><h2>New user</h2></div></div>
-        <form onSubmit={handleCreate} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end" }}>
-          <label>Name<input className="field-input" value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value })} required /></label>
-          <label>Email<input className="field-input" type="email" value={createForm.email} onChange={e => setCreateForm({ ...createForm, email: e.target.value })} required /></label>
-          <label>Password<input className="field-input" type="password" minLength={8} value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} required /></label>
-          <label>Role
-            <select className="field-input" value={createForm.role_id} onChange={e => setCreateForm({ ...createForm, role_id: e.target.value })}>
+        <form onSubmit={handleCreate} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end", padding: "0 18px 18px" }}>
+          <label className="flow-analyzer-field"><span>Name</span><input value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value })} placeholder="Full name" required /></label>
+          <label className="flow-analyzer-field"><span>Email</span><input type="email" value={createForm.email} onChange={e => setCreateForm({ ...createForm, email: e.target.value })} placeholder="user@demo.local" required /></label>
+          <label className="flow-analyzer-field"><span>Password</span><input type="password" minLength={8} value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} placeholder="Min 8 chars" required /></label>
+          <label className="flow-analyzer-field"><span>Role</span>
+            <select value={createForm.role_id} onChange={e => setCreateForm({ ...createForm, role_id: e.target.value })}>
               {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select>
           </label>
-          <button type="submit" className="primary-btn">Create user</button>
+          <button type="submit" className="filter-apply-btn" style={{ height: "36px" }}>Create user</button>
         </form>
       </section>
 
@@ -2403,13 +2403,13 @@ function UserManagementPage() {
               const draft = edits[u.id] || { name: u.name, email: u.email };
               return (
                 <tr key={u.id}>
-                  <td><input className="field-input" value={draft.name} onChange={e => setEdits({ ...edits, [u.id]: { ...draft, name: e.target.value } })} /></td>
-                  <td><input className="field-input" value={draft.email} onChange={e => setEdits({ ...edits, [u.id]: { ...draft, email: e.target.value } })} /></td>
+                  <td><input className="filter-input" style={{ minWidth: "140px", width: "100%" }} value={draft.name} onChange={e => setEdits({ ...edits, [u.id]: { ...draft, name: e.target.value } })} /></td>
+                  <td><input className="filter-input" style={{ minWidth: "180px", width: "100%" }} value={draft.email} onChange={e => setEdits({ ...edits, [u.id]: { ...draft, email: e.target.value } })} /></td>
                   <td>{u.roles.map(r => r.label).join(", ") || "None"}</td>
                   <td><span className={`pill ${u.status === "active" ? "success" : "failure"}`}>{u.status}</span></td>
                   <td style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <button type="button" className="ghost-btn" onClick={() => handleUpdate(u.id)}>Save</button>
-                    <button type="button" className="ghost-btn" onClick={() => handleStatus(u.id, u.status === "active" ? "inactive" : "active")}>
+                    <button type="button" className="btn-ghost" onClick={() => handleUpdate(u.id)}>Save</button>
+                    <button type="button" className={u.status === "active" ? "btn-dismiss" : "btn-action"} onClick={() => handleStatus(u.id, u.status === "active" ? "inactive" : "active")}>
                       {u.status === "active" ? "Deactivate" : "Activate"}
                     </button>
                   </td>
@@ -2476,35 +2476,35 @@ function RolesPermissionsPage() {
           <p className="sub">Review role capabilities and assign or revoke user roles.</p>
         </div>
       </section>
-      {error && <div className="error-banner">{error}</div>}
-      {message && <div className="panel" style={{ padding: "12px 16px", color: "#35c7a2" }}>{message}</div>}
+      {error && <div className="section-error" style={{ marginBottom: "14px" }}>{error}</div>}
+      {message && <div className="panel" style={{ padding: "12px 18px", color: "#35c7a2" }}>{message}</div>}
 
       <section className="panel">
         <div className="panel-heading"><div><p className="eyebrow">ASSIGNMENT</p><h2>Update user role</h2></div></div>
-        <form onSubmit={handleAssign} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end" }}>
-          <label>User
-            <select className="field-input" value={userId} onChange={e => setUserId(e.target.value)}>
+        <form onSubmit={handleAssign} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end", padding: "0 18px 18px" }}>
+          <label className="flow-analyzer-field"><span>User</span>
+            <select value={userId} onChange={e => setUserId(e.target.value)}>
               {users.map(u => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
             </select>
           </label>
-          <label>Role
-            <select className="field-input" value={roleId} onChange={e => setRoleId(e.target.value)}>
+          <label className="flow-analyzer-field"><span>Role</span>
+            <select value={roleId} onChange={e => setRoleId(e.target.value)}>
               {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select>
           </label>
-          <label>Action
-            <select className="field-input" value={operation} onChange={e => setOperation(e.target.value)}>
+          <label className="flow-analyzer-field"><span>Action</span>
+            <select value={operation} onChange={e => setOperation(e.target.value)}>
               <option value="assign">Assign role</option>
               <option value="remove">Remove role</option>
             </select>
           </label>
-          <button type="submit" className="primary-btn">Apply</button>
+          <button type="submit" className="filter-apply-btn" style={{ height: "36px" }}>Apply</button>
         </form>
       </section>
 
-      <section className="grid two-col">
+      <section className="content-grid">
         {loading ? <p className="empty-state">Loading roles…</p> : roles.map(r => (
-          <article className="panel" key={r.id}>
+          <article className="panel actions-panel" key={r.id}>
             <div className="panel-heading"><div><p className="eyebrow">{r.role_name}</p><h2>{r.label}</h2></div></div>
             <p className="sub" style={{ marginBottom: "12px" }}>{r.description}</p>
             <ul className="action-list">{r.actions.map(a => <li key={a}>{a}</li>)}</ul>
@@ -2591,16 +2591,16 @@ function TeamManagementPage() {
           <p className="sub">Organize analysts and supervisors into monitoring teams.</p>
         </div>
       </section>
-      {error && <div className="error-banner">{error}</div>}
-      {message && <div className="panel" style={{ padding: "12px 16px", color: "#35c7a2" }}>{message}</div>}
+      {error && <div className="section-error" style={{ marginBottom: "14px" }}>{error}</div>}
+      {message && <div className="panel" style={{ padding: "12px 18px", color: "#35c7a2" }}>{message}</div>}
 
       {isAdmin && (
         <section className="panel">
           <div className="panel-heading"><div><p className="eyebrow">NEW TEAM</p><h2>Create team</h2></div></div>
-          <form onSubmit={handleCreateTeam} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
-            <label>Team name<input className="field-input" value={teamForm.name} onChange={e => setTeamForm({ ...teamForm, name: e.target.value })} required /></label>
-            <label>Description<input className="field-input" value={teamForm.description} onChange={e => setTeamForm({ ...teamForm, description: e.target.value })} /></label>
-            <button type="submit" className="primary-btn">Create team</button>
+          <form onSubmit={handleCreateTeam} style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end", padding: "0 18px 18px" }}>
+            <label className="flow-analyzer-field"><span>Team name</span><input value={teamForm.name} onChange={e => setTeamForm({ ...teamForm, name: e.target.value })} placeholder="SOC Tier 2" required /></label>
+            <label className="flow-analyzer-field"><span>Description</span><input value={teamForm.description} onChange={e => setTeamForm({ ...teamForm, description: e.target.value })} placeholder="Incident response and triage" /></label>
+            <button type="submit" className="filter-apply-btn" style={{ height: "36px" }}>Create team</button>
           </form>
         </section>
       )}
@@ -2609,12 +2609,12 @@ function TeamManagementPage() {
         <section className="panel" key={t.id}>
           <div className="panel-heading">
             <div><p className="eyebrow">TEAM</p><h2>{t.team_name}</h2>{t.description && <p className="sub">{t.description}</p>}</div>
-            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-              <select className="field-input" value={selectedCandidate[t.id] || String(candidates[0]?.id || "")}
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+              <select className="alert-select" value={selectedCandidate[t.id] || String(candidates[0]?.id || "")}
                 onChange={e => setSelectedCandidate({ ...selectedCandidate, [t.id]: e.target.value })}>
                 {candidates.map(c => <option key={c.id} value={c.id}>{c.name} ({c.email})</option>)}
               </select>
-              <button type="button" className="ghost-btn" onClick={() => handleAddMember(t.id)}>Add member</button>
+              <button type="button" className="btn-ghost" onClick={() => handleAddMember(t.id)}>Add member</button>
             </div>
           </div>
           {t.members.length ? (
@@ -2624,7 +2624,7 @@ function TeamManagementPage() {
                 <tr key={m.id}>
                   <td>{m.name}</td><td>{m.email}</td>
                   <td><span className={`pill ${m.status === "active" ? "success" : "failure"}`}>{m.status}</span></td>
-                  <td><button type="button" className="ghost-btn" onClick={() => handleRemoveMember(t.id, m.id)}>Remove</button></td>
+                  <td><button type="button" className="btn-dismiss" onClick={() => handleRemoveMember(t.id, m.id)}>Remove</button></td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -2671,20 +2671,20 @@ function AuditLogsPage() {
           <h1>Audit Logs</h1>
           <p className="sub">Recent authentication, user, role, and team events.</p>
         </div>
-        <div className="filter-bar">
-          <select className="field-input" value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
+        <div className="filter-bar" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <select className="alert-select" value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
             <option value="">All actions</option>
             {actions.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
-          <select className="field-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <select className="alert-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="">All statuses</option>
             <option value="success">Success</option>
             <option value="failure">Failure</option>
           </select>
-          <button type="button" className="ghost-btn" onClick={loadLogs}><RefreshCw size={15} /> Refresh</button>
+          <button type="button" className="btn-ghost" onClick={loadLogs} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><RefreshCw size={14} /> Refresh</button>
         </div>
       </section>
-      {error && <div className="error-banner">{error}</div>}
+      {error && <div className="section-error" style={{ marginBottom: "14px" }}>{error}</div>}
       <section className="panel">
         {loading ? <p className="empty-state">Loading audit logs…</p> : (
           <div className="table-wrap"><table>
